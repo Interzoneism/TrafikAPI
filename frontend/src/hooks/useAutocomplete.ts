@@ -20,6 +20,7 @@ export function useAutocomplete(options: UseAutocompleteOptions = {}) {
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
+  const justSelectedRef = useRef(false);
 
   const search = useCallback(
     async (searchQuery: string) => {
@@ -61,6 +62,12 @@ export function useAutocomplete(options: UseAutocompleteOptions = {}) {
       clearTimeout(debounceTimerRef.current);
     }
 
+    // Don't search if we just selected a suggestion
+    if (justSelectedRef.current) {
+      justSelectedRef.current = false;
+      return;
+    }
+
     // Check minimum characters
     if (query.length < minChars) {
       setSuggestions([]);
@@ -81,6 +88,7 @@ export function useAutocomplete(options: UseAutocompleteOptions = {}) {
   }, [query, minChars, debounceMs, search]);
 
   const selectSuggestion = useCallback((suggestion: Suggestion) => {
+    justSelectedRef.current = true;
     setQuery(suggestion.short_name);
     setSelectedLocation({
       lat: suggestion.lat,

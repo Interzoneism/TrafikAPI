@@ -8,6 +8,7 @@ import httpx
 from ..config import get_settings
 from ..models.route import Coordinate, RouteGeometry, BoundingBox
 from .cache import cache
+from .http_client import get_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -66,14 +67,13 @@ class RoutingService:
         }
         
         try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    url,
-                    params=params,
-                    timeout=15.0,
-                )
-                response.raise_for_status()
-                data = response.json()
+            client = await get_http_client()
+            response = await client.get(
+                url,
+                params=params,
+            )
+            response.raise_for_status()
+            data = response.json()
                 
         except httpx.TimeoutException:
             logger.error("Routing service timeout")

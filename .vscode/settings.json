@@ -7,4 +7,10 @@
   }
 },
 "terminal.integrated.defaultProfile.windows": "PowerShell",
+"chat.tools.terminal.autoApprove": {
+  "/^python -m pytest tests/ -v --tb=short$/": {
+    "approve": true,
+    "matchCommandLine": true
+  }
+},
 }

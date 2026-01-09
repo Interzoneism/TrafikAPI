@@ -1,10 +1,12 @@
 """API routes for route and traffic information."""
 
 import logging
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from typing import Optional
 from pydantic import BaseModel
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from ..config import get_settings
 from ..models.route import (
@@ -21,6 +23,9 @@ from ..services.trafikverket import TrafikverketService, TrafikverketError
 from ..services.cache import cache
 
 logger = logging.getLogger(__name__)
+
+# Rate limiter instance
+limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter(prefix="/api", tags=["routes"])
 
@@ -43,7 +48,9 @@ class AutocompleteResponse(BaseModel):
 
 
 @router.get("/autocomplete", response_model=AutocompleteResponse)
+@limiter.limit("30/minute")
 async def autocomplete_places(
+    request: Request,
     q: str = Query(..., min_length=2, max_length=200, description="Search query"),
     limit: int = Query(6, ge=1, le=10, description="Maximum number of suggestions"),
     focus_lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitude to bias results"),
@@ -115,7 +122,8 @@ async def resolve_location(location: LocationInput) -> tuple[Coordinate, Optiona
 
 
 @router.post("/route", response_model=RouteResponse)
-async def calculate_route(request: RouteRequest):
+@limiter.limit("10/minute")
+async def calculate_route(request: Request, route_request: RouteRequest):
     """
     Calculate a driving route and return traffic events along it.
     
@@ -131,8 +139,8 @@ async def calculate_route(request: RouteRequest):
     
     # Resolve origin and destination
     try:
-        origin_coord, origin_name = await resolve_location(request.origin)
-        dest_coord, dest_name = await resolve_location(request.destination)
+        origin_coord, origin_name = await resolve_location(route_request.origin)
+        dest_coord, dest_name = await resolve_location(route_request.destination)
     except HTTPException:
         raise
     except Exception as e:
@@ -148,7 +156,7 @@ async def calculate_route(request: RouteRequest):
         raise HTTPException(status_code=502, detail=f"Routing failed: {e}")
     
     # Determine corridor buffer
-    buffer_km = request.corridor_buffer_km or settings.corridor_buffer_km
+    buffer_km = route_request.corridor_buffer_km or settings.corridor_buffer_km
     
     # Get expanded bbox for traffic query
     expanded_bbox = route.bbox.expand(buffer_km)
@@ -194,7 +202,9 @@ async def calculate_route(request: RouteRequest):
 
 
 @router.get("/route")
+@limiter.limit("10/minute")
 async def calculate_route_get(
+    request: Request,
     origin: str = Query(..., description="Origin place name or address"),
     destination: str = Query(..., description="Destination place name or address"),
     buffer_km: Optional[float] = Query(
@@ -209,16 +219,17 @@ async def calculate_route_get(
     
     Example: /api/route?origin=Stockholm&destination=Uppsala
     """
-    request = RouteRequest(
+    route_req = RouteRequest(
         origin=origin,
         destination=destination,
         corridor_buffer_km=buffer_km,
     )
-    return await calculate_route(request)
+    return await calculate_route(request, route_req)
 
 
 @router.get("/health")
-async def health_check():
+@limiter.limit("60/minute")
+async def health_check(request: Request):
     """Health check endpoint."""
     settings = get_settings()
     return {

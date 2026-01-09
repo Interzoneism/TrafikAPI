@@ -9,6 +9,7 @@ import httpx
 from ..config import get_settings
 from ..models.route import Coordinate
 from .cache import cache
+from .http_client import get_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -187,40 +188,35 @@ class GeocodingService:
         if cached:
             return [AutocompleteResult(**r) for r in cached]
         
-        # Build Nominatim request - optimized for autocomplete
+        # Use Photon API for autocomplete - it handles partial matching well
+        # Photon is specifically designed for autocomplete use cases
+        photon_url = "https://photon.komoot.io/api"
+        
         params = {
             "q": query,
-            "format": "json",
-            "limit": limit,
-            "countrycodes": "se",  # Sweden only
-            "addressdetails": 1,   # Get structured address
-            "namedetails": 1,      # Get name variants
-            "accept-language": "sv,en",  # Swedish first, English fallback
-            "dedupe": 1,           # Remove duplicates
+            "limit": min(limit * 2, 20),  # Get more results to filter
+            "lang": "en",  # Photon doesn't support Swedish, use English
         }
         
-        # Add location bias if provided
+        # Add location bias if provided (Photon uses lat/lon params)
         if focus_lat is not None and focus_lng is not None:
-            # Nominatim viewbox for biasing (not strictly limiting)
-            # Create a ~100km viewbox around the focus point
-            delta = 1.0  # Roughly 100km
-            params["viewbox"] = f"{focus_lng-delta},{focus_lat+delta},{focus_lng+delta},{focus_lat-delta}"
-            params["bounded"] = 0  # Don't strictly limit, just bias
+            params["lat"] = focus_lat
+            params["lon"] = focus_lng
         
         headers = {
             "User-Agent": self.user_agent,
         }
         
         try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    f"{self.base_url}/search",
-                    params=params,
-                    headers=headers,
-                    timeout=5.0,  # Shorter timeout for autocomplete
-                )
-                response.raise_for_status()
-                results = response.json()
+            client = await get_http_client()
+            response = await client.get(
+                photon_url,
+                params=params,
+                headers=headers,
+            )
+            response.raise_for_status()
+            data = response.json()
+            results = data.get("features", [])
                 
         except httpx.TimeoutException:
             logger.warning(f"Autocomplete timeout for query: {query}")
@@ -229,27 +225,60 @@ class GeocodingService:
             logger.warning(f"Autocomplete error: {e}")
             return []
         
-        # Transform results
+        # Transform Photon results
         suggestions = []
+        query_lower = query.lower()
+        
         for r in results:
-            short_name, display_name = format_swedish_address(r)
-            place_type = r.get("type", "place")
-            class_name = r.get("class", "")
+            props = r.get("properties", {})
+            geometry = r.get("geometry", {})
+            coords = geometry.get("coordinates", [0, 0])
+            
+            # Filter to Sweden only
+            if props.get("countrycode", "").upper() != "SE":
+                continue
+            
+            # Build short name and display name from Photon properties
+            short_name, display_name = self._format_photon_result(props)
+            place_type = props.get("osm_value", props.get("type", "place"))
+            class_name = props.get("osm_key", "")
+            
+            # Calculate relevance score based on how well it matches the query
+            relevance = 0.0
+            short_lower = short_name.lower()
+            
+            # Exact match gets highest score
+            if short_lower == query_lower:
+                relevance = 10.0
+            # Starts with query gets high score
+            elif short_lower.startswith(query_lower):
+                relevance = 8.0
+            # Contains query gets medium score
+            elif query_lower in short_lower:
+                relevance = 5.0
+            # Check display name too
+            elif query_lower in display_name.lower():
+                relevance = 3.0
+            else:
+                relevance = 1.0
             
             suggestion = AutocompleteResult(
-                place_id=str(r.get("place_id", "")),
+                place_id=f"{props.get('osm_type', 'N')}{props.get('osm_id', '')}",
                 display_name=display_name,
                 short_name=short_name,
                 place_type=place_type,
-                lat=float(r["lat"]),
-                lng=float(r["lon"]),
-                importance=float(r.get("importance", 0)),
+                lat=float(coords[1]),  # Photon uses [lon, lat]
+                lng=float(coords[0]),
+                importance=relevance,
                 icon=get_place_icon(place_type, class_name),
             )
             suggestions.append(suggestion)
         
-        # Sort by importance (most important first)
+        # Sort by relevance (most relevant first)
         suggestions.sort(key=lambda x: x.importance, reverse=True)
+        
+        # Limit to requested number after sorting
+        suggestions = suggestions[:limit]
         
         # Cache results (shorter TTL for autocomplete - 5 minutes)
         cache.set(
@@ -273,6 +302,58 @@ class GeocodingService:
         
         logger.debug(f"Autocomplete '{query}': {len(suggestions)} results")
         return suggestions
+    
+    def _format_photon_result(self, props: dict) -> tuple[str, str]:
+        """
+        Format a Photon result into Swedish-friendly display names.
+        
+        Args:
+            props: Photon properties dictionary
+            
+        Returns:
+            Tuple of (short_name, full_display_name)
+        """
+        parts = []
+        
+        # Primary name
+        name = props.get("name", "")
+        if name:
+            parts.append(name)
+        
+        # Street address
+        street = props.get("street", "")
+        housenumber = props.get("housenumber", "")
+        if street:
+            if housenumber:
+                street = f"{street} {housenumber}"
+            if street not in parts:
+                parts.append(street)
+        
+        # City/locality
+        city = (
+            props.get("city") or 
+            props.get("town") or 
+            props.get("village") or 
+            props.get("locality") or
+            props.get("district")
+        )
+        if city and city not in parts:
+            parts.append(city)
+        
+        # County
+        county = props.get("county", "")
+        
+        # Create short name (max 3 parts)
+        short_name = ", ".join(parts[:3]) if parts else name or "Unknown"
+        
+        # Create full display name
+        display_parts = parts.copy()
+        if county and county not in display_parts:
+            display_parts.append(county)
+        
+        display_name = ", ".join(display_parts) if display_parts else short_name
+        
+        return short_name, display_name
     
     async def geocode(self, query: str, country: str = "Sweden") -> tuple[Coordinate, str]:
         """
@@ -307,15 +388,14 @@ class GeocodingService:
         }
         
         try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    f"{self.base_url}/search",
-                    params=params,
-                    headers=headers,
-                    timeout=10.0,
-                )
-                response.raise_for_status()
-                results = response.json()
+            client = await get_http_client()
+            response = await client.get(
+                f"{self.base_url}/search",
+                params=params,
+                headers=headers,
+            )
+            response.raise_for_status()
+            results = response.json()
                 
         except httpx.TimeoutException:
             logger.error(f"Geocoding timeout for query: {query}")
@@ -374,15 +454,14 @@ class GeocodingService:
         }
         
         try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    f"{self.base_url}/reverse",
-                    params=params,
-                    headers=headers,
-                    timeout=10.0,
-                )
-                response.raise_for_status()
-                result = response.json()
+            client = await get_http_client()
+            response = await client.get(
+                f"{self.base_url}/reverse",
+                params=params,
+                headers=headers,
+            )
+            response.raise_for_status()
+            result = response.json()
                 
         except Exception as e:
             logger.warning(f"Reverse geocoding failed: {e}")

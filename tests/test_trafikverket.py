@@ -53,7 +53,7 @@ class TestTrafikverketRequestBuilder:
             "Deviation.Id",
             "Deviation.Header",
             "Deviation.Message",
-            "Deviation.Geometry.WGS84",
+            "Deviation.Geometry",
             "Deviation.RoadNumber",
             "Deviation.SeverityCode",
         ]
@@ -69,7 +69,7 @@ class TestTrafikverketRequestBuilder:
     def test_road_condition_request_queries_correct_type(self, service, sample_bbox):
         """Test that road condition request queries the right object type."""
         xml = service._build_road_condition_request(sample_bbox)
-        assert 'objecttype="RoadConditionOverview"' in xml
+        assert 'objecttype="RoadCondition"' in xml
 
 
 class TestTrafikverketResponseParsing:
@@ -186,7 +186,9 @@ class TestSituationResponseParsing:
                                         "Header": "Test Incident",
                                         "Message": "Test description",
                                         "Geometry": {
-                                            "WGS84": "POINT (18.07 59.33)"
+                                            "Point": {
+                                                "WGS84": "POINT (18.07 59.33)"
+                                            }
                                         },
                                         "RoadNumber": "E4",
                                         "SeverityCode": "3",

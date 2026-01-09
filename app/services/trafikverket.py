@@ -15,6 +15,7 @@ from ..models.traffic import (
     TrafikverketResponse,
 )
 from .cache import cache
+from .http_client import get_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -332,7 +333,7 @@ class TrafikverketService:
                 condition_text = condition.get("ConditionText", "")
                 condition_info = condition.get("ConditionInfo", [])
                 causes = condition.get("Cause", [])
-                
+
                 # Create description from causes and condition info
                 description_parts = []
                 if causes:
@@ -340,15 +341,20 @@ class TrafikverketService:
                 if condition_info:
                     description_parts.append(f"Info: {', '.join(condition_info)}")
                 description = ". ".join(description_parts) if description_parts else None
-                
+
                 # Map condition code to severity
                 condition_code = condition.get("ConditionCode", 1)
                 severity = self._map_condition_code_to_severity(condition_code)
-                
+
+                # If the title is empty or 'Normalt', use 'Väglag' instead
+                title = condition_text.strip()
+                if not title or title.lower() == "normalt":
+                    title = "Väglag"
+
                 event = TrafficEvent(
                     id=condition.get("Id", f"cond_{len(events)}"),
                     event_type=TrafficEventType.ROAD_CONDITION,
-                    title=condition_text or "Road Condition",
+                    title=title,
                     description=description,
                     location=coord,
                     location_text=None,
@@ -371,15 +377,14 @@ class TrafikverketService:
         }
         
         try:
-            async with httpx.AsyncClient() as client:
-                response = await client.post(
-                    self.api_url,
-                    content=xml_request,
-                    headers=headers,
-                    timeout=15.0,
-                )
-                response.raise_for_status()
-                return response.json()
+            client = await get_http_client()
+            response = await client.post(
+                self.api_url,
+                content=xml_request,
+                headers=headers,
+            )
+            response.raise_for_status()
+            return response.json()
                 
         except httpx.TimeoutException:
             logger.error("Trafikverket API timeout")
