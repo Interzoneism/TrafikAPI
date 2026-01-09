@@ -31,15 +31,30 @@ cp .env.example .env
 # Get a free key at: https://api.trafikinfo.trafikverket.se/
 ```
 
-### 3. Run the Application
+### 3. Run the Backend
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-### 4. Open in Browser
+### 4. Run the Frontend (Development)
 
-Navigate to [http://localhost:8000](http://localhost:8000)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend runs on [http://localhost:3000](http://localhost:3000) and proxies API requests to the backend.
+
+### 5. Build for Production
+
+```bash
+cd frontend
+npm run build
+```
+
+The built files will be in `frontend/dist/` and can be served by any static file server.
 
 Enter a route like "Stockholm" → "Uppsala" and see traffic events along the way!
 
@@ -74,15 +89,24 @@ TrafikAPI/
 │   │   └── traffic.py       # Traffic event models
 │   ├── routers/
 │   │   └── routes.py        # API endpoints
-│   ├── services/
-│   │   ├── cache.py         # In-memory caching
-│   │   ├── geocoding.py     # Nominatim geocoding
-│   │   ├── routing.py       # OSRM routing
-│   │   └── trafikverket.py  # Trafikverket API client
-│   └── static/
-│       ├── index.html       # Frontend page
-│       ├── app.js           # Frontend JavaScript
-│       └── style.css        # Styles
+│   └── services/
+│       ├── cache.py         # In-memory caching
+│       ├── geocoding.py     # Nominatim geocoding
+│       ├── routing.py       # OSRM routing
+│       └── trafikverket.py  # Trafikverket API client
+├── frontend/                 # React frontend (Vite + TypeScript)
+│   ├── src/
+│   │   ├── components/      # React components
+│   │   ├── context/         # React context for state management
+│   │   ├── hooks/           # Custom React hooks
+│   │   ├── services/        # API services
+│   │   ├── types/           # TypeScript types
+│   │   ├── utils/           # Utility functions
+│   │   ├── App.tsx          # Main App component
+│   │   └── main.tsx         # Entry point
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── tsconfig.json
 ├── tests/
 │   ├── test_validation.py   # Input validation tests
 │   ├── test_corridor.py     # Route corridor filtering tests

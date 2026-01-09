@@ -1,0 +1,19 @@
+.error-message,
+.warning-message {
+  padding: 14px 20px;
+  margin: 12px 20px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.error-message {
+  background: #ffebee;
+  color: var(--danger);
+  border-left: 4px solid var(--danger);
+}
+
+.warning-message {
+  background: #fff3e0;
+  color: #e65100;
+  border-left: 4px solid var(--warning);
+}

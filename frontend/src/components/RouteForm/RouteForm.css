@@ -1,0 +1,78 @@
+.route-form {
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+.form-group {
+  margin-bottom: 16px;
+  position: relative;
+}
+
+.form-group label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* Swap Button */
+.swap-button {
+  position: absolute;
+  right: 20px;
+  top: 98px;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-card);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  transition: all var(--transition);
+  z-index: 10;
+}
+
+.swap-button:hover {
+  border-color: var(--primary);
+  background: #f5f8ff;
+  transform: scale(1.1);
+}
+
+.swap-button:active {
+  transform: scale(0.95);
+}
+
+/* Submit Button */
+.route-form button[type='submit'] {
+  width: 100%;
+  padding: 16px 20px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), transform var(--transition),
+    box-shadow var(--transition);
+  margin-top: 8px;
+}
+
+.route-form button[type='submit']:hover {
+  background: var(--primary-dark);
+  box-shadow: 0 4px 12px rgba(30, 136, 229, 0.3);
+}
+
+.route-form button[type='submit']:active {
+  transform: scale(0.98);
+}
+
+.route-form button[type='submit']:disabled {
+  background: var(--primary-light);
+  cursor: not-allowed;
+  box-shadow: none;
+}

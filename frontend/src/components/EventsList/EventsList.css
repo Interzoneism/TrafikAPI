@@ -1,0 +1,119 @@
+.events-container {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.events-container h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  letter-spacing: 0.5px;
+}
+
+.events-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.events-list li {
+  padding: 14px 16px;
+  background: #f8f9fa;
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: background var(--transition), transform var(--transition),
+    box-shadow var(--transition);
+  border-left: 4px solid #ccc;
+}
+
+.events-list li:hover {
+  background: #e3f2fd;
+  transform: translateX(4px);
+  box-shadow: var(--shadow);
+}
+
+.events-list li.no-events {
+  color: var(--text-muted);
+  cursor: default;
+  border-left-color: transparent;
+}
+
+.events-list li.no-events:hover {
+  background: #f8f9fa;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Event Types */
+.event-item[data-type='accident'] {
+  border-left-color: var(--danger);
+}
+
+.event-item[data-type='roadwork'] {
+  border-left-color: var(--warning);
+}
+
+.event-item[data-type='obstruction'] {
+  border-left-color: #7b1fa2;
+}
+
+.event-item[data-type='weather'] {
+  border-left-color: #0288d1;
+}
+
+.event-item[data-type='road_condition'] {
+  border-left-color: #00796b;
+}
+
+.event-item[data-type='traffic_message'] {
+  border-left-color: var(--primary);
+}
+
+.event-item[data-type='other'] {
+  border-left-color: #757575;
+}
+
+.event-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.event-type-badge {
+  font-size: 0.65rem;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #e0e0e0;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.event-item[data-type='accident'] .event-type-badge {
+  background: #ffcdd2;
+  color: var(--danger);
+}
+
+.event-item[data-type='roadwork'] .event-type-badge {
+  background: #ffe0b2;
+  color: #e65100;
+}
+
+.event-description {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+.event-location {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
